@@ -26281,3 +26281,351 @@ These terminal declarations and updated current control rows take effect only af
 five-document closure commit/push gate verifies local HEAD, tracking and live-remote identity,
 ahead/behind 0/0, a clean saved tree and index equal to HEAD. Its future commit hash is not predicted.
 No additional RFC-084 closure or reconciliation record is required after that gate succeeds.
+
+
+---
+
+# AD-071 — Opt-In HTTP Document Knowledge Readback
+
+## Status
+
+Accepted.
+
+RFC-085 is selected for implementation within this decision's exact scope.
+Implementation is authorized only after the V068 five-document acceptance
+commit and push gate succeeds and local, tracking and live remote agree.
+This acceptance does not authorize default activation or deployment.
+RFC-084 remains fully closed at `8860584d61097cdbd7c2da95726677c9118e35ec`.
+
+## Evidence and useful outcome
+
+The actual V066 source report, SHA-256
+`11a670b5bafdc513e10f77799c32a7dc6224b0bb661128bc9c062f9185cc1b1c`,
+contains 307062 UTF-8 bytes and 5105 lines. Its 466-path inventory matches the
+closed baseline; 25 complete sources were independently reconstructed and matched
+to their SHA-256 and Git blob identities. Partial governance excerpts remain
+partial; the report is not a complete repository-source export.
+
+The accepted document journey already registers a document, establishes its
+content and explicitly ingests Knowledge through HTTP. The client receives the
+record identity but has no corresponding canonical HTTP readback in that host.
+`KnowledgeRecordRepository.get(record_id)` and
+`DocumentKnowledgeLineageRepository.get(document_id, knowledge_record_id)` already
+provide the necessary exact lookups. Exported semantic-search, RAG and vector
+seams are empty; the equipment graph prototype does not implement KnowledgeRecord
+retrieval. Their filenames do not establish a production capability.
+
+RFC-085 will complete one useful journey in one technical delivery: register,
+establish content, explicitly ingest, then read the stored Knowledge through the
+exact document/record association. This is a specialized application query with
+cross-port identity and integrity checks, not the generic repository delegation
+rejected by AD-042. Search, enumeration and inference are separate capabilities.
+
+## Canonical application boundary
+
+Introduce `app.services.document_knowledge_readback_application_service` with:
+
+- `DocumentKnowledgeReadbackRequest`, an immutable frozen/slots/keyword-only
+  input containing `document_id: EntityId` and `knowledge_record_id: EntityId`;
+- `DocumentKnowledgeReadbackResult`, an immutable frozen/slots/keyword-only
+  result containing `knowledge_record: KnowledgeRecord` and
+  `lineage: DocumentKnowledgeLineage`;
+- `DocumentKnowledgeReadbackLineageNotFoundError` and
+  `DocumentKnowledgeReadbackIntegrityError`, both deriving from `Exception`;
+- `DocumentKnowledgeReadbackApplicationService`, constructed with keyword-only
+  `knowledge_repository: KnowledgeRecordRepository` and
+  `lineage_repository: DocumentKnowledgeLineageRepository`;
+- the single operation `read(request) -> DocumentKnowledgeReadbackResult`.
+
+The operation validates the request and its canonical identities before I/O.
+It calls `lineage_repository.get(document_id, knowledge_record_id)` exactly once.
+`None` means the exact association was not found; raise the dedicated not-found
+error and do not call the Knowledge repository. A returned value must be a
+canonical lineage with exactly the requested directed pair, otherwise raise the
+integrity error without reading an unrelated Knowledge record.
+
+Only after a valid exact lineage does the operation call
+`knowledge_repository.get(knowledge_record_id)` exactly once. A missing record,
+wrong canonical type or mismatched record identity is an integrity failure.
+On success, return the exact canonical record and lineage objects from those
+lookups; do not reconstruct, normalize, amend or persist them. An unexpected
+repository exception propagates unchanged from the application service.
+
+Do not read a document, descriptor or payload, parse content, generate identity or
+time, call Capture/ingestion, or invoke add/commit/rollback/retry/repair. The result
+proves the stored pair and stored record observed by these calls. It does not
+prove the current document exists, a byte-version/digest relationship, source
+correctness, authorization, subject existence or a complete set of associations.
+Knowledge provenance, optional subject and lineage retain their distinct meanings.
+
+## Read consistency and resource ownership
+
+The two existing repository ports remain unchanged, including their exact
+operation sets. The existing standalone adapters keep their independent
+per-operation Session lifetimes and read-only `get()` semantics. The application
+service does not own Sessions, an engine, DatabaseRuntime or a transaction.
+
+The two reads are not one shared snapshot or atomic cross-repository read.
+Do not route this query through the write transaction coordinator, whose execute
+operation commits, merely to obtain a shared Session. No isolation-level change,
+Unit of Work, read coordinator, cache, lock or global mutable session is added.
+Caller-owned runtime, repositories and resources survive host shutdown.
+
+## HTTP route and dependency contract
+
+Introduce `app.api.document_knowledge_readback` with the explicit factory:
+
+`create_router(*, readback_service: DocumentKnowledgeReadbackApplicationService,
+runtime: Runtime) -> APIRouter`
+
+The factory requires canonical service and Runtime instances without calling
+their truthiness, constructing a dependency graph, performing I/O or invoking the
+service. It defines exactly one new operation:
+
+`GET /documents/{document_id}/knowledge/{knowledge_record_id}`
+
+This operation has no request-body contract and no query/search/filter/pagination
+semantics. It does not read the request body or interpret query parameters.
+It parses the path identities as UUIDs and passes canonical EntityId values;
+successful response identities use canonical lowercase hyphenated UUID strings.
+Validate document identity before Knowledge identity when both are malformed.
+
+Check the supplied Runtime's request-admission flag before identity validation.
+Use the existing threadpool mechanism for synchronous application/repository
+work, with a second admission check at worker entry before service invocation.
+An admitted valid request delegates exactly once. Admission denial performs no
+repository work and retains the existing 503 detail:
+`PlantMind is not accepting operational requests.`
+The router does not mutate Runtime, Bootstrap, readiness, transition evidence,
+mandatory capabilities or lifecycle authority.
+
+## Successful representation
+
+A successful read returns HTTP 200 and UTF-8 JSON with exactly these top-level
+fields: `document_id`, `knowledge_record_id`, `kind`, `title`, `content`,
+`provenance`, and `subject`.
+
+`provenance` contains exactly `source_type`, `source_reference`, and `captured_at`.
+`subject` is JSON null or an object containing exactly `subject_type` and
+`subject_id`. Open type strings, title, content and source reference are the exact
+stored canonical values. Do not strip, summarize, regenerate or enrich them.
+The capture time is the stored instant rendered in UTC ISO 8601 with six
+microsecond digits and `Z`, never request time or an assumed timezone.
+
+Check returned canonical result/value-object types, pair and record identities,
+aware timestamp and field shapes before publishing a response. Malformed or
+unserializable collaborator output must not become a partial/synthetic 200.
+Do not expose an ORM object, exception text, SQL, filesystem path, inferred source
+URL, new Location, document version, digest or fabricated relationship list.
+
+The encoded JSON response ceiling is 67108864 bytes (64 MiB). Encode the complete
+JSON with valid UTF-8 and no NaN constants, check its byte length before creating
+the successful response, and reject an oversized representation without
+truncation or partial output. This bounds the published representation only;
+it is not a bound on repository reads or peak serialization memory.
+
+## Failure mapping
+
+Except for the retained admission detail, error JSON uses
+`{"detail":{"code":"..."}}` with stable codes:
+
+| Condition | HTTP | Code |
+| --- | --- | --- |
+| Invalid document UUID | 422 | `DOCUMENT_ID_INVALID` |
+| Invalid Knowledge UUID | 422 | `KNOWLEDGE_RECORD_ID_INVALID` |
+| Exact lineage pair absent | 404 | `DOCUMENT_KNOWLEDGE_LINEAGE_NOT_FOUND` |
+| Missing linked record or mismatched canonical identity/type detected by the service | 500 | `DOCUMENT_KNOWLEDGE_READBACK_INTEGRITY_ERROR` |
+| Other application/repository failure or invalid/unserializable service result | 500 | `DOCUMENT_KNOWLEDGE_READBACK_FAILED` |
+| Encoded successful representation exceeds the response ceiling | 500 | `DOCUMENT_KNOWLEDGE_READBACK_RESPONSE_TOO_LARGE` |
+
+Unexpected service exceptions, including an injected HTTPException, are sanitized
+by the transport boundary. Errors raised by the router's own admission or input
+checks retain their documented mapping. Do not claim rollback or an uncertain
+write outcome: this query performs no application-data write.
+
+## Explicit host extension
+
+Extend only the existing `app.api.document_knowledge_ingestion_host.create_app`
+factory with a fourth keyword-only parameter:
+
+`document_knowledge_readback_service: DocumentKnowledgeReadbackApplicationService | None = None`
+
+Omission or explicit None leaves the new GET route absent. A supplied canonical
+instance mounts the readback router exactly once with that exact service and
+`platform.runtime`. A falsey canonical instance remains a supplied instance;
+invalid non-None objects fail with TypeError before FastAPI construction.
+Retain the original platform check, then the existing preparation-pair check,
+then validate the readback input. Readback is independent of the optional paired
+preparation services; no new pairing or ingestion requirement is imposed.
+
+AD-071 grants this narrow specialized-query injection explicitly. AD-070's
+preparation exception is not general permission. ApplicationFacade, both canonical
+composition factories, PlatformComposition, default main entry and initializers
+remain unchanged. No new host, default mount, auto-created database/repository,
+default ingestion, public facade method or competing composition owner is added.
+The caller remains responsible for supplying one coherent resource graph;
+do not inspect private service fields to infer graph coherence.
+
+## SQLite provenance timestamp representation
+
+The current Knowledge mapping reconstructs the canonical aware provenance time.
+SQLAlchemy's documented SQLite DATETIME default stores no offset; this is an
+integration concern to verify with a fresh actual RED before correction. The
+prior direct-row integration checks are not proof of a successful canonical
+repository readback of that timestamp.
+
+Authorize one narrow infrastructure representation correction in this same
+delivery: a SQLite-only type in
+`app.infrastructure.knowledge.provenance_timestamp`, selected solely for
+`KnowledgeRecordRow.provenance_captured_at` through the existing generic
+`DateTime(timezone=True)` type's SQLite variant. The SQLite variant requires an
+aware datetime on bind, normalizes its instant to UTC, and stores an explicit
+`+00:00` suffix including all microseconds. Returned non-null values must remain
+aware; naive, malformed or unsupported values fail rather than being assigned an
+assumed timezone. The neutral domain and row mapping keep their strict semantics.
+
+Keep the default/PostgreSQL DateTime(timezone=True) type, compiled table DDL,
+columns, constraints, Alembic revisions and canonical head 0005 unchanged.
+No generic database type framework, DBAPI converter, global event hook, driver
+setting, dependency change or repository/session rewrite is introduced.
+No fixture-only row patch, serializer timezone repair or fake read result may
+substitute for the real repository roundtrip.
+
+Existing SQLite rows without an explicit timezone remain unsupported by this
+strict read path and are not silently interpreted or rewritten. No existing
+database or recovery copy is accessed or migrated by this RFC's development
+driver. A data-bearing legacy SQLite conversion requires separate evidence and
+authorization. Newly written canonical rows must roundtrip through actual
+standalone repositories and transaction-coordinated ingestion.
+
+Primary implementation references reviewed for this decision:
+https://docs.sqlalchemy.org/en/20/dialects/sqlite.html#sqlalchemy.dialects.sqlite.DATETIME
+https://docs.sqlalchemy.org/en/20/core/custom_types.html#sqlalchemy.types.TypeDecorator
+https://docs.sqlalchemy.org/en/20/core/type_api.html#sqlalchemy.types.TypeEngine.with_variant
+These describe library mechanisms; actual project behavior still requires the
+accepted-contract TDD and regression gate with the project interpreter.
+
+## Exact proposed technical file scope
+
+Five existing technical files may change after contract acceptance:
+
+- `backend/app/api/document_knowledge_ingestion_host.py` — the exact opt-in readback delta;
+- `backend/app/infrastructure/knowledge/models.py` — only the timestamp type import/SQLite variant;
+- `tests/api/test_document_knowledge_ingestion_host.py` — exact signature/default/annotation expectations only;
+- `tests/api/test_document_knowledge_ingestion_host_architecture.py` — narrowly governed host assertions;
+- `tests/api/test_document_preparation_architecture.py` — narrowly governed handling of the new host delta.
+
+Nine new technical files are proposed:
+
+- `backend/app/services/document_knowledge_readback_application_service.py`;
+- `backend/app/api/document_knowledge_readback.py`;
+- `backend/app/infrastructure/knowledge/provenance_timestamp.py`;
+- `tests/services/test_document_knowledge_readback_application_service.py`;
+- `tests/services/test_document_knowledge_readback_architecture.py`;
+- `tests/api/test_document_knowledge_readback_api.py`;
+- `tests/api/test_document_knowledge_readback_architecture.py`;
+- `tests/integration/test_document_knowledge_readback_host_local_pipeline.py`;
+- `tests/infrastructure/knowledge/test_provenance_timestamp_contract.py`.
+
+This is a 14-file technical candidate scope, not permission to change those files
+while this decision remains Draft. No existing Knowledge persistence test,
+predecessor service, domain, port, mapper, repository, transaction coordinator,
+migration, default configuration or dependency file is authorized to change.
+Unknown baseline tests are not claimed compatible before they are read and run.
+An unexpected required adaptation stops for a concrete contract review; it must
+not be hidden by updating hashes or deleting/weakening a test.
+
+## Governed predecessor guard evolution
+
+The host unit test changes only its exact allowed signature, None default and
+canonical annotation to include the new input. New behavior tests belong in the
+new RFC085 files. The RFC083 architecture guard may add only the new router/service
+imports, fourth optional argument/type, exact validation and conditional router
+call. Its preserved-file pins and unrelated lifecycle/default assertions stay exact.
+
+The RFC084 preparation guard must recognize and remove only the exact new AD071
+host delta before applying its existing AD070 inverse. Keep the A1 canonical AST
+normalizer, field schema, original source literal, frozen digest, and all A1/A2
+controls exact. The original preparation signature, pair validation and conditional
+mount remain protected, along with all 14 preserved-file pins and existing mutation
+tests. No broad AST exclusion or source-hash rebasing is authorized.
+
+A new RFC085 guard independently proves that removing only the exact readback
+imports, fourth argument/default, validation and mount restores the complete
+canonical AST of the published V064 host, whose source SHA-256 is
+`10e514ecad1243e6b9b33eda3cb963beba2404c69442b294da5712c83930d5eb`.
+This source hash identifies the reference bytes, not an AST serialization.
+The AST representation must use the retained approved A1 convention; a new
+interpreter-dependent convention is not substituted. Technical preflight freezes and
+verifies the expected digest derived only from those pinned pre-change reference
+bytes using the actual project interpreter, never from the modified candidate.
+Mutation checks reject omission, duplication, unconditional mounting, wrong
+service/runtime/default, truthiness and unrelated host edits.
+
+For each of the three permitted existing test adaptations, preserve the complete
+baseline and prove an exact whole-file inverse. The three V066 Knowledge/lineage
+architecture guards stay byte-exact. All previously accepted AD blocks are retained.
+
+## Verification and publication gates
+
+After draft review and accepted-contract Git durability, create a technical
+candidate with fresh meaningful RED evidence for the missing readback capability
+and the current SQLite timestamp roundtrip, before their production changes.
+Collection/import errors, absent dependencies and old failures are not valid RED.
+Use the actual project interpreter; do not install/change it or its dependencies.
+
+Verification includes exact lookup ordering/counts, absent pair without record
+lookup, mismatched/orphaned results, unchanged exception propagation, immutable
+results, no write/transaction/coordinator calls, all HTTP representations/errors,
+admission before validation and at worker entry, response-size/no-truncation
+behavior, invalid/falsey host inputs, optional route absence/presence, unchanged
+preparation/ingestion behavior and caller resource ownership.
+
+Timestamp tests must exercise actual SQLite database writes and fresh-session
+reads through the existing repositories, including transaction-coordinated write
+then standalone read, nonzero timezone offsets, exact microseconds, rejected naive
+inputs and raw legacy-naive stored rows. Verify unchanged generic/PostgreSQL DDL
+without claiming a live PostgreSQL test. Do not compensate in test fixtures.
+
+The integrated journey uses temporary SQLite/filesystem resources, both existing
+platform builders and a real HTTP lifespan: register, establish content, ingest,
+then GET the exact record. Assert full stored text/provenance/subject and directed
+IDs, unchanged row counts and stored values after repeated reads, missing-pair
+behavior, and usable caller-owned resources after shutdown. No direct fixture SQL
+read may substitute for the GET or canonical repository readback.
+
+Run focused new tests, affected legacy Knowledge persistence and host/preparation
+tests, unchanged predecessor guards, full regression and Alembic head verification.
+The current retained baseline is 1867 passed / head 0005 from actual V063, not a
+new result. Publish only reviewed tested bytes, then perform compact engineering
+closure. No reopening of RFC078/RFC080/RFC081/RFC082/RFC083/RFC084 is implied.
+
+## Scope and deployment limits
+
+No general Knowledge GET, list/search/query expansion, semantic/vector/graph/RAG
+implementation, LLM/external network, parser expansion, content download, automatic
+ingestion, indexing, retries, lineage enumeration, source-version guarantee,
+authentication/RBAC or deployment work is included. Existing security and
+on-premise requirements remain authoritative. Code/test acceptance is not
+PostgreSQL deployment verification, Cybersecurity approval or production readiness.
+
+## Draft provenance and acceptance gate
+
+Actual V067 created this decision as a draft in the five governance documents,
+with whole-document inverse preservation and all six accepted predecessor blocks
+exact. All 461 non-document tracked files, the index, HEAD, branch and cached
+tracking were unchanged. The reviewed draft SHA-256 is
+`b30489b98ee22ed662ac9f02f59e1bb5cac3779475487c136ad620e21e82684a`.
+
+V068 accepts and publishes only those five documents. It preserves this
+decision's complete technical contract; only its status and this gate record
+change. It creates no technical candidate and runs no product tests or Alembic.
+The baseline remains 1867 passed / head 0005 from actual V063.
+
+Implementation authority starts only after the exact five-document acceptance
+commit and push gate succeeds with verified local, tracking and live-remote
+agreement. Any interrupted or unverified acceptance leaves that authority
+pending. The next step is the bounded 14-file candidate with fresh meaningful
+RED evidence under this accepted contract, followed by the specified verification
+and separate technical publication and closure gates.
+Next gate: `RFC085_READBACK_TDD_TECHNICAL_CANDIDATE`.

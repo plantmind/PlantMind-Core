@@ -1,3 +1,20 @@
+> Current checkpoint: RFC-085 active; AD-071 Accepted / Implementation Pending.
+> Effective only after the exact five-document V068 acceptance commit and push gate succeeds.
+> Next: RFC085_READBACK_TDD_TECHNICAL_CANDIDATE; authority stays within accepted AD-071.
+> Last fully closed: RFC-084 at 8860584d61097cdbd7c2da95726677c9118e35ec; no additional closure required.
+> Baseline: 1867 passed / Alembic 0005, retained actual V063; neither rerun by this acceptance step.
+> V068 scope: five governance documents only; no technical candidate or product test run.
+
+> Historical draft and completed checkpoints follow unchanged; current acceptance is recorded above.
+
+> Current checkpoint: RFC-085 selected; AD-071 Draft / Review Pending.
+> Next: RFC085_AD071_DRAFT_REVIEW; technical implementation is not authorized.
+> Last fully closed: RFC-084 at 8860584d61097cdbd7c2da95726677c9118e35ec; no additional closure required.
+> Baseline: 1867 passed / Alembic 0005, retained actual V063; neither rerun by this draft step.
+> V067 scope: five governance documents only; no technical candidate or Git publication.
+
+> Historical completed checkpoint follows unchanged; current selection is recorded above.
+
 > Current checkpoint: RFC-084 completed; no active RFC or selected successor.
 > Current full regression: 1867; Alembic 0005, retained actual V063. Next: separate successor selection.
 > Effective only after the exact five-document closure Git gate; no further RFC-084 closure record is required.
@@ -20200,3 +20217,55 @@ These terminal declarations and updated current control rows take effect only af
 five-document closure commit/push gate verifies local HEAD, tracking and live-remote identity,
 ahead/behind 0/0, a clean saved tree and index equal to HEAD. Its future commit hash is not predicted.
 No additional RFC-084 closure or reconciliation record is required after that gate succeeds.
+
+
+---
+
+## RFC-085 — Contract draft and successor selection
+
+Status: AD-071 Draft / Review Pending; technical implementation is not authorized.
+Source base: `8860584d61097cdbd7c2da95726677c9118e35ec`; RFC-084 remains fully closed.
+V066 report SHA-256: `11a670b5bafdc513e10f77799c32a7dc6224b0bb661128bc9c062f9185cc1b1c`
+(307062 bytes, 5105 lines; 466 tracked entries and 25 complete source files).
+Selected outcome: read the stored canonical Knowledge through the exact supplied
+document/record lineage pair via one opt-in GET, completing the existing document journey.
+AD-071 defines the application integrity checks, response/error contract, independent
+host injection, strict SQLite timestamp representation and reviewed 14-file technical scope.
+No generic getter/search, default mount, default ingestion, schema migration, dependency
+change, authentication or deployment capability is selected. Unknown baseline tests
+are not claimed compatible; actual fresh RED and full verification follow contract acceptance.
+All prior accepted decisions and the RFC-084 closure evidence remain preserved.
+Current baseline: 1867 passed / Alembic 0005, retained actual V063; no tests rerun here.
+This step changes only the established five documents; no technical source/test/guard,
+HEAD, index, branch or cached tracking change, network access, staging, commit or push.
+Next gate: `RFC085_AD071_DRAFT_REVIEW`. Acceptance and implementation remain pending.
+
+
+---
+
+## RFC-085 — AD-071 acceptance and bounded technical authorization
+
+Status: AD-071 Accepted; RFC-085 implementation pending.
+Git durability and technical authority take effect only after the exact five-document
+V068 acceptance commit and push gate verifies local, tracking and live-remote agreement.
+An interrupted or unverified publication leaves that authority pending.
+Source base: `8860584d61097cdbd7c2da95726677c9118e35ec`; RFC-084 remains fully closed.
+Reviewed actual V067 AD-071 draft SHA-256:
+`b30489b98ee22ed662ac9f02f59e1bb5cac3779475487c136ad620e21e82684a`.
+The V067 draft and its six accepted predecessor blocks were preserved exactly;
+whole-document acceptance inverse restores all five reviewed V067 documents.
+Only AD-071 status and gate provenance change; the complete technical contract
+remains exact. All 461 non-document tracked files and their Git modes are preserved.
+The accepted outcome is one opt-in exact-pair document Knowledge readback, with
+the application integrity checks, HTTP contract, independent host injection and
+strict SQLite provenance timestamp representation specified by AD-071.
+The future technical candidate is limited to five modified and nine new files.
+Fresh meaningful RED evidence precedes production changes; candidate verification,
+technical publication and engineering closure remain separate pending gates.
+Current baseline: 1867 passed / Alembic 0005, retained actual V063; neither rerun here.
+This acceptance step creates no technical candidate and changes no application,
+test, guard, dependency, interpreter, configuration or migration.
+Default HTTP mount remains absent and default ingestion remains unconfigured;
+no PostgreSQL deployment or RFC-085 terminal closure is claimed.
+Earlier draft records below or above are historical; this record states the current gate.
+Next gate: `RFC085_READBACK_TDD_TECHNICAL_CANDIDATE`.
